@@ -1053,9 +1053,15 @@ class Model(AttributeContainer, metaclass=MetaModel):
                     cls.__module__, cls.__name__,
                 ),
             )
-        # For now we just check that the connection exists and (in the case of model inheritance)
-        # points to the same table. In the future we should update the connection if any of the attributes differ.
-        if cls._connection is None or cls._connection.table_name != cls.Meta.table_name:
+        connection = cls._connection
+        if (connection is not None and connection.table_name == cls.Meta.table_name
+                and '_connection' not in cls.__dict__ and cls._indexes):
+            # A subclass can declare indexes absent from an inherited connection's
+            # cached schema. Build its own connection without changing the parent's.
+            meta_table = connection.get_meta_table()
+            if any(not meta_table.has_index_name(name) for name in cls._indexes):
+                connection = None
+        if connection is None or connection.table_name != cls.Meta.table_name:
             schema = cls._get_schema()
             meta_table = MetaTable({
                 constants.TABLE_NAME: cls.Meta.table_name,
@@ -1088,7 +1094,8 @@ class Model(AttributeContainer, metaclass=MetaModel):
                                               aws_access_key_id=cls.Meta.aws_access_key_id,
                                               aws_secret_access_key=cls.Meta.aws_secret_access_key,
                                               aws_session_token=cls.Meta.aws_session_token)
-        return cls._connection
+            connection = cls._connection
+        return connection
 
     @classmethod
     def _serialize_value(cls, attr, value):
