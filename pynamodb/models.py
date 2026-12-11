@@ -7,6 +7,7 @@ import logging
 import warnings
 import sys
 from copy import deepcopy
+from decimal import Decimal
 from inspect import getmembers
 from typing import Any
 from typing import Dict
@@ -17,6 +18,7 @@ from typing import List
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
+from typing import Set
 from typing import Text
 from typing import Tuple
 from typing import Type
@@ -36,7 +38,7 @@ from pynamodb.expressions.update import Action
 from pynamodb.exceptions import DoesNotExist, TableDoesNotExist, TableError, InvalidStateError, PutError, \
     AttributeNullError
 from pynamodb.attributes import (
-    AttributeContainer, AttributeContainerMeta, TTLAttribute, VersionAttribute
+    Attribute, AttributeContainer, AttributeContainerMeta, TTLAttribute, VersionAttribute
 )
 from pynamodb.connection.table import TableConnection
 from pynamodb.expressions.condition import Condition
@@ -329,7 +331,8 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param items: Should be a list of hash keys to retrieve, or a list of
             tuples if range keys are used.
         """
-        items = set(items)
+        items = list(items)
+        seen_keys: Set[Tuple[Any, Any]] = set()
         hash_key_attribute = cls._hash_key_attribute()
         range_key_attribute = cls._range_key_attribute()
         keys_to_get: List[Any] = []
@@ -348,6 +351,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
                     else:
                         keys_to_get = []
             item = items.pop()
+            key_id: Tuple[Any, Any]
             if range_key_attribute:
                 if isinstance(item, str):
                     raise ValueError(f'Invalid key value {item!r}: '
@@ -358,15 +362,21 @@ class Model(AttributeContainer, metaclass=MetaModel):
                     raise ValueError(f'Invalid key value {item!r}: '
                                      'expected iterable with exactly 2 elements (hash key, range key)')
                 hash_key_ser, range_key_ser = cls._serialize_keys(hash_key, range_key)
-                keys_to_get.append({
+                key = {
                     hash_key_attribute.attr_name: hash_key_ser,
                     range_key_attribute.attr_name: range_key_ser,
-                })
+                }
+                key_id = (
+                    cls._get_batch_get_key_identifier(hash_key_attribute, hash_key_ser),
+                    cls._get_batch_get_key_identifier(range_key_attribute, range_key_ser),
+                )
             else:
                 hash_key_ser, _ = cls._serialize_keys(item)
-                keys_to_get.append({
-                    hash_key_attribute.attr_name: hash_key_ser
-                })
+                key = {hash_key_attribute.attr_name: hash_key_ser}
+                key_id = (cls._get_batch_get_key_identifier(hash_key_attribute, hash_key_ser), None)
+            if key_id not in seen_keys:
+                seen_keys.add(key_id)
+                keys_to_get.append(key)
 
         while keys_to_get:
             page, unprocessed_keys = cls._batch_get_page(
@@ -380,6 +390,17 @@ class Model(AttributeContainer, metaclass=MetaModel):
                 keys_to_get = unprocessed_keys
             else:
                 keys_to_get = []
+
+    @staticmethod
+    def _get_batch_get_key_identifier(attribute: Attribute, value: Any) -> Tuple[str, Any]:
+        # Compare serialized keys without changing the request payload. Numeric
+        # representations such as 1 and 1.0 still identify the same key.
+        if value is not None:
+            if attribute.attr_type == constants.NUMBER:
+                value = Decimal(value)
+            elif attribute.attr_type == constants.BINARY:
+                value = bytes(value)
+        return attribute.attr_type, value
 
     @classmethod
     def batch_write(cls: Type[_T], auto_commit: bool = True) -> BatchWrite[_T]:
