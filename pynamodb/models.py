@@ -8,6 +8,7 @@ import warnings
 import sys
 from copy import deepcopy
 from decimal import Decimal
+from decimal import InvalidOperation
 from inspect import getmembers
 from typing import Any
 from typing import Dict
@@ -397,8 +398,12 @@ class Model(AttributeContainer, metaclass=MetaModel):
         # representations such as 1 and 1.0 still identify the same key.
         if value is not None:
             if attribute.attr_type == constants.NUMBER:
-                value = Decimal(value)
-            elif attribute.attr_type == constants.BINARY:
+                try:
+                    value = Decimal(value)
+                except InvalidOperation:
+                    # Leave malformed numeric values to request validation.
+                    pass
+            elif attribute.attr_type == constants.BINARY and isinstance(value, bytearray):
                 value = bytes(value)
         return attribute.attr_type, value
 

@@ -7,6 +7,7 @@ import pytest
 
 from pynamodb.attributes import BinaryAttribute, JSONAttribute, NumberAttribute, UnicodeAttribute
 from pynamodb.models import Model
+from pynamodb.exceptions import GetError
 
 
 class JsonKeys(Model):
@@ -144,3 +145,13 @@ def test_invalid_composite_key_shape(key: Any) -> None:
 def test_serialization_error_propagates() -> None:
     with pytest.raises(AttributeError):
         collect_requests(LowercaseKeys, [1])
+
+
+def test_malformed_numeric_key_uses_existing_request_validation() -> None:
+    def reject(keys: List[Dict[str, Any]], **kwargs: Any) -> Any:
+        assert keys == [{'key': NumericKeys.key.serialize('invalid')}]
+        raise GetError('invalid numeric key')
+
+    with patch.object(NumericKeys, '_batch_get_page', side_effect=reject):
+        with pytest.raises(GetError, match='invalid numeric key'):
+            list(NumericKeys.batch_get(['invalid']))
