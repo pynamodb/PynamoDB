@@ -9,6 +9,9 @@ v6.1.1
 Fixes:
 
 * Allow :py:class:`~enum.Enum` instances as attribute defaults (:pr:`1302`)
+* Keep inferred index names local to each instance of a reused index class.
+  When retaining a previously shared inferred name for an existing table, set
+  ``Meta.index_name`` explicitly to that name before upgrading.
 
 v6.1.0
 ------
