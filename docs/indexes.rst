@@ -13,6 +13,10 @@ the ``read_capacity_units`` and ``write_capacity_units`` also need to be provide
 name that you provide on the model as the ``index_name`` used when making requests to the DynamoDB API. You can override the default
 name by providing the ``index_name`` class attribute in the ``Meta`` class of the index.
 
+Each instance of a reused index class infers its own name from its model attribute.
+If tables were created with a name inferred from another instance of the same index
+class, set ``Meta.index_name`` explicitly to that existing name before upgrading.
+
 
 Global Secondary Indexes
 ^^^^^^^^^^^^^^^^^^^^^^^^

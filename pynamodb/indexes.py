@@ -43,6 +43,8 @@ class Index(Generic[_M]):
             raise ValueError("Indexes require a Meta class for settings")
         if not hasattr(self.Meta, "projection"):
             raise ValueError("No projection defined, define a projection for this class")
+        # Inferred names belong to this instance, not the shared index template.
+        self.Meta = type(self.Meta.__name__, (self.Meta,), {})
 
     def __set_name__(self, owner: Type[_M], name: str):
         if not hasattr(self.Meta, "index_name"):
@@ -140,21 +142,20 @@ class Index(Generic[_M]):
     def _update_model_schema(self, schema: ModelSchema) -> None:
         raise NotImplementedError
 
-    @classmethod
-    def _get_schema(cls) -> IndexSchema:
+    def _get_schema(self) -> IndexSchema:
         """
         Returns the schema for this index
         """
         schema: IndexSchema = {
-            'index_name': cls.Meta.index_name,
+            'index_name': self.Meta.index_name,
             'key_schema': [],
             'projection': {
-                PROJECTION_TYPE: cls.Meta.projection.projection_type,
+                PROJECTION_TYPE: self.Meta.projection.projection_type,
             },
             'attribute_definitions': [],
         }
 
-        for attr_cls in cls.Meta.attributes.values():
+        for attr_cls in self.Meta.attributes.values():
             if attr_cls.is_hash_key or attr_cls.is_range_key:
                 schema['attribute_definitions'].append({
                     ATTR_NAME: attr_cls.attr_name,
@@ -164,8 +165,8 @@ class Index(Generic[_M]):
                     ATTR_NAME: attr_cls.attr_name,
                     KEY_TYPE: HASH if attr_cls.is_hash_key else RANGE,
                 })
-        if cls.Meta.projection.non_key_attributes:
-            schema['projection'][NON_KEY_ATTRIBUTES] = cls.Meta.projection.non_key_attributes
+        if self.Meta.projection.non_key_attributes:
+            schema['projection'][NON_KEY_ATTRIBUTES] = self.Meta.projection.non_key_attributes
         return schema
 
 
@@ -173,17 +174,16 @@ class GlobalSecondaryIndex(Index[_M]):
     """
     A global secondary index
     """
-    @classmethod
-    def _update_model_schema(cls, schema: ModelSchema) -> None:
+    def _update_model_schema(self, schema: ModelSchema) -> None:
         index_schema: GlobalSecondaryIndexSchema = {
-            **cls._get_schema(),  # type:ignore[misc]  # https://github.com/python/mypy/pull/13353
+            **self._get_schema(),  # type:ignore[misc]  # https://github.com/python/mypy/pull/13353
             'provisioned_throughput': {},
         }
 
-        if hasattr(cls.Meta, 'read_capacity_units'):
-            index_schema['provisioned_throughput'][READ_CAPACITY_UNITS] = cls.Meta.read_capacity_units
-        if hasattr(cls.Meta, 'write_capacity_units'):
-            index_schema['provisioned_throughput'][WRITE_CAPACITY_UNITS] = cls.Meta.write_capacity_units
+        if hasattr(self.Meta, 'read_capacity_units'):
+            index_schema['provisioned_throughput'][READ_CAPACITY_UNITS] = self.Meta.read_capacity_units
+        if hasattr(self.Meta, 'write_capacity_units'):
+            index_schema['provisioned_throughput'][WRITE_CAPACITY_UNITS] = self.Meta.write_capacity_units
 
         schema['global_secondary_indexes'].append(index_schema)
         # With polymorphism, indexes can use the same attribute, e.g. index1 on (thread_id, created_at)
@@ -198,9 +198,8 @@ class LocalSecondaryIndex(Index[_M]):
     A local secondary index
     """
 
-    @classmethod
-    def _update_model_schema(cls, schema: ModelSchema) -> None:
-        index_schema = cls._get_schema()
+    def _update_model_schema(self, schema: ModelSchema) -> None:
+        index_schema = self._get_schema()
         schema['local_secondary_indexes'].append(index_schema)
         # With polymorphism, indexes can use the same attribute, e.g. index1 on (thread_id, created_at)
         # and index2 on (thread_id, updated_at). We need to deduplicate.
