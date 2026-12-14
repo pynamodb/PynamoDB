@@ -9,6 +9,8 @@ v6.1.1
 Fixes:
 
 * Allow :py:class:`~enum.Enum` instances as attribute defaults (:pr:`1302`)
+* Handle batch-get response maps that omit the requested table entry without
+  raising a ``TypeError``, while preserving retries for unprocessed keys.
 
 v6.1.0
 ------

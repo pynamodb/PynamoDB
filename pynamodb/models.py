@@ -1015,7 +1015,12 @@ class Model(AttributeContainer, metaclass=MetaModel):
         return self._serialize_keys(hash_key, range_key)
 
     @classmethod
-    def _batch_get_page(cls, keys_to_get, consistent_read, attributes_to_get):
+    def _batch_get_page(
+        cls,
+        keys_to_get: List[Any],
+        consistent_read: Optional[bool],
+        attributes_to_get: Optional[Sequence[str]],
+    ) -> Tuple[List[Dict[str, Any]], Optional[List[Dict[str, Any]]]]:
         """
         Returns a single page from BatchGetItem
         Also returns any unprocessed items
@@ -1028,7 +1033,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         data = cls._get_connection().batch_get_item(
             keys_to_get, consistent_read=consistent_read, attributes_to_get=attributes_to_get,
         )
-        item_data = data.get(RESPONSES).get(cls.Meta.table_name)  # type: ignore
+        item_data = data.get(RESPONSES).get(cls.Meta.table_name, [])  # type: ignore
         unprocessed_items = data.get(UNPROCESSED_KEYS).get(cls.Meta.table_name, {}).get(KEYS, None)  # type: ignore
         return item_data, unprocessed_items
 
