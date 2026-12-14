@@ -5,8 +5,8 @@ freezegun
 
 # only used in CI
 coveralls
-mypy==1.2.0
-typing-extensions==4.5.0
+mypy==1.12.1; python_version >= "3.8"
+typing-extensions==4.6.0
 pytest-cov
 blinker==1.6.2
 
