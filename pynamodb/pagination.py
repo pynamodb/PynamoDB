@@ -27,14 +27,18 @@ class RateLimiter:
         Initializes a RateLimiter object
 
         :param rate_limit: The desired rate
-        :param time_module: Optional: the module responsible for calculating time. Intended to be used for testing purposes.
+        :param time_module: Optional module for timing and sleep during tests.
+          Monotonic time is preferred; ``time()`` remains supported for legacy test clocks.
         """
         if rate_limit <= 0:
             raise ValueError("rate_limit must be greater than zero")
         self._rate_limit = rate_limit
         self._consumed = 0
-        self._time_of_last_acquire = 0.0
+        self._time_of_last_acquire: Optional[float] = None
         self._time_module: Any = time_module or time
+        self._clock: Callable[[], float] = (
+            getattr(self._time_module, 'monotonic', None) or self._time_module.time
+        )
 
     def consume(self, units: int) -> None:
         """
@@ -53,9 +57,13 @@ class RateLimiter:
         :return: None
         """
 
-        self._time_module.sleep(max(0, self._consumed/float(self.rate_limit) - (self._time_module.time()-self._time_of_last_acquire)))
+        delay = 0.0
+        if self._time_of_last_acquire is not None:
+            elapsed = self._clock() - self._time_of_last_acquire
+            delay = max(0, self._consumed / float(self.rate_limit) - elapsed)
+        self._time_module.sleep(delay)
         self._consumed = 0
-        self._time_of_last_acquire = self._time_module.time()
+        self._time_of_last_acquire = self._clock()
 
     @property
     def rate_limit(self) -> float:
