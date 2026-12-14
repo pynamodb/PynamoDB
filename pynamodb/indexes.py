@@ -176,7 +176,7 @@ class GlobalSecondaryIndex(Index[_M]):
     """
     def _update_model_schema(self, schema: ModelSchema) -> None:
         index_schema: GlobalSecondaryIndexSchema = {
-            **self._get_schema(),  # type:ignore[misc]  # https://github.com/python/mypy/pull/13353
+            **self._get_schema(),
             'provisioned_throughput': {},
         }
 
