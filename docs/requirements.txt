@@ -1,4 +1,4 @@
 .[signals]
-sphinx>=5
-sphinx-rtd-theme==1.1.1
+sphinx>=9.1.1
+sphinx-rtd-theme>=3.0.2
 sphinx-issues
