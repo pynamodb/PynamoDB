@@ -43,7 +43,6 @@ class Index(Generic[_M]):
             raise ValueError("Indexes require a Meta class for settings")
         if not hasattr(self.Meta, "projection"):
             raise ValueError("No projection defined, define a projection for this class")
-        # Inferred names belong to this instance, not the shared index template.
         self.Meta = type(self.Meta.__name__, (self.Meta,), {})
 
     def __set_name__(self, owner: Type[_M], name: str):
