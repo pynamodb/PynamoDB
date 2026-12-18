@@ -13,6 +13,73 @@ the ``read_capacity_units`` and ``write_capacity_units`` also need to be provide
 name that you provide on the model as the ``index_name`` used when making requests to the DynamoDB API. You can override the default
 name by providing the ``index_name`` class attribute in the ``Meta`` class of the index.
 
+.. _reusing_index_classes:
+
+Reusing an index class
+^^^^^^^^^^^^^^^^^^^^^^
+
+If several tables have a ``status`` attribute, you can define its index once and
+create a separate instance of that index class on each model. Each instance uses
+its own model attribute name as the default DynamoDB index name:
+
+.. code-block:: python
+
+    from pynamodb.attributes import UnicodeAttribute
+    from pynamodb.indexes import AllProjection, GlobalSecondaryIndex
+    from pynamodb.models import Model
+
+
+    class StatusIndex(GlobalSecondaryIndex):
+        class Meta:
+            projection = AllProjection()
+
+        status = UnicodeAttribute(hash_key=True)
+
+
+    class Orders(Model):
+        class Meta:
+            table_name = 'orders'
+            billing_mode = 'PAY_PER_REQUEST'
+
+        id = UnicodeAttribute(hash_key=True)
+        status = UnicodeAttribute()
+        by_status = StatusIndex()
+
+
+    class Invoices(Model):
+        class Meta:
+            table_name = 'invoices'
+            billing_mode = 'PAY_PER_REQUEST'
+
+        id = UnicodeAttribute(hash_key=True)
+        status = UnicodeAttribute()
+        status_lookup = StatusIndex()
+
+The index on ``Orders`` is named ``by_status``; the index on ``Invoices`` is
+named ``status_lookup``. Sharing the class reuses the key and projection
+settings, while each instance belongs to its own model. Setting
+``StatusIndex.Meta.index_name`` explicitly makes both instances use that name
+instead.
+
+.. warning::
+
+    Earlier PynamoDB versions accidentally shared the first inferred name
+    between instances of the same index class. In the example above, both
+    models would use ``by_status``. Before installing the PynamoDB release
+    containing this fix, check the index names on your existing tables. If the
+    ``invoices`` table already has a ``by_status`` index, keep using that name
+    by defining an explicit name for its index:
+
+    .. code-block:: python
+
+        class InvoiceStatusIndex(StatusIndex):
+            class Meta(StatusIndex.Meta):
+                index_name = 'by_status'
+
+    Use ``InvoiceStatusIndex()`` for ``Invoices.status_lookup`` in your model
+    declaration. This preserves requests to the existing index. PynamoDB does
+    not rename or recreate deployed indexes when the library is updated.
+
 
 Global Secondary Indexes
 ^^^^^^^^^^^^^^^^^^^^^^^^

@@ -6,9 +6,22 @@ Release Notes
 v6.1.1
 ------
 
+Breaking changes:
+
+* If you create separate instances of one index class on multiple models, each
+  instance now uses its own model attribute name as its default DynamoDB index
+  name. Previously, the first inferred name was accidentally shared. For
+  example, ``Orders.by_status = StatusIndex()`` and
+  ``Invoices.status_lookup = StatusIndex()`` now use ``by_status`` and
+  ``status_lookup``, respectively. If an existing table uses the old shared
+  name, set ``Meta.index_name`` explicitly to that name before installing this
+  release. See :ref:`reusing_index_classes` for an example and migration steps.
+  Updating PynamoDB does not rename deployed indexes.
+
 Fixes:
 
 * Allow :py:class:`~enum.Enum` instances as attribute defaults (:pr:`1302`)
+* Keep inferred index names local to each index instance (:pr:`1315`).
 
 v6.1.0
 ------
