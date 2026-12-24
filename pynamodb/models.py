@@ -426,6 +426,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         """
         if not isinstance(actions, list) or len(actions) == 0:
             raise TypeError("the value of `actions` is expected to be a non-empty list")
+        actions = list(actions)  # the version action must not change the list of the caller
 
         hk_value, rk_value = self._get_hash_range_key_serialized_values()
         version_condition = self._handle_version_attribute(actions=actions)
@@ -476,6 +477,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         add_version_condition: bool = True,
     ) -> Dict[str, Any]:
         hk_value, rk_value = self._get_hash_range_key_serialized_values()
+        actions = list(actions)  # the version action must not change the list of the caller
 
         version_condition = self._handle_version_attribute(actions=actions)
         if add_version_condition and version_condition is not None:
