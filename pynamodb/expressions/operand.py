@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 from typing import TYPE_CHECKING
 
 from pynamodb.constants import (
@@ -313,13 +313,18 @@ class Path(_NumericOperand, _ListAppendOperand, _ConditionOperand):
 
     def add(self, *values: Any) -> AddAction:
         # Returns an update action that appends the given values to a set or mathematically adds a value to a number
-        value = values[0] if len(values) == 1 else values
-        return AddAction(self, self._to_operand(value))
+        return AddAction(self, self._to_operand(self._add_delete_value(values)))
 
     def delete(self, *values: Any) -> DeleteAction:
         # Returns an update action that removes the given values from a set attribute
-        value = values[0] if len(values) == 1 else values
-        return DeleteAction(self, self._to_operand(value))
+        return DeleteAction(self, self._to_operand(self._add_delete_value(values)))
+
+    def _add_delete_value(self, values: Tuple[Any, ...]) -> Any:
+        # A single set element stays in the tuple, so that the set serializer receives a collection
+        is_set = self.attribute and self.attribute.attr_type in [BINARY_SET, NUMBER_SET, STRING_SET]
+        if len(values) != 1 or (is_set and isinstance(values[0], (str, bytes, int, float))):
+            return values
+        return values[0]
 
     def exists(self) -> Exists:
         return Exists(self)
