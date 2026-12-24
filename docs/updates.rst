@@ -44,6 +44,8 @@ Any value provided will be serialized using the serializer defined for that attr
     ADD, add( `set` ), "Set", ":code:`Thread.subjects.add({'A New Subject', 'Another New Subject'})`"
     DELETE, delete( `set` ), "Set", :code:`Thread.subjects.delete({'An Old Subject'})`
 
+``add`` and ``delete`` also accept a single set element, for example :code:`Thread.subjects.add('A New Subject')`.
+
 The following expressions and functions can only be used in the context of the above actions:
 
 .. csv-table::

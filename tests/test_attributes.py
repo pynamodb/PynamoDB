@@ -5,6 +5,7 @@ import calendar
 import json
 
 from base64 import b64encode
+from copy import deepcopy
 from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
@@ -153,6 +154,16 @@ class TestDefault:
         with pytest.raises(ValueError, match="An attribute cannot have both default and default_for_new parameters"):
             Attribute(default=False, default_for_new='test')
 
+    def test_default_enum(self):
+        from enum import Enum, unique
+
+        @unique
+        class Color(Enum):
+            RED = 'red'
+            BLUE = 'blue'
+
+        Attribute(default=Color.RED)
+        Attribute(default_for_new=Color.BLUE)
 
 
 class TestUTCDateTimeAttribute:
@@ -1465,6 +1476,10 @@ class TestDynamoDBDict:
                 'SS': ['foo', 'bar']
             }
         }
+
+        original_dict = deepcopy(dynamodb_dict)
+        DictTestModel().from_dynamodb_dict(dynamodb_dict)
+        assert dynamodb_dict == original_dict
 
         test_model = DictTestModel()
         test_model.from_dynamodb_dict(dynamodb_dict)

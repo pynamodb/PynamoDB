@@ -3,7 +3,7 @@ from typing import Dict
 from unittest import TestCase
 
 from pynamodb.attributes import ListAttribute, MapAttribute, NumberSetAttribute, UnicodeAttribute, UnicodeSetAttribute, \
-    NumberAttribute
+    NumberAttribute, BinarySetAttribute
 from pynamodb.expressions.condition import Condition, size
 from pynamodb.expressions.operand import Path, Value
 from pynamodb.expressions.projection import create_projection_expression
@@ -599,6 +599,17 @@ class UpdateExpressionTestCase(TestCase):
         assert expression == "#0 :0"
         assert self.placeholder_names == {'foo': '#0'}
         assert self.expression_attribute_values == {':0': {'NS': ['0', '1']}}
+
+    def test_add_and_delete_action_single_set_element(self):
+        for attribute, element, expected in (
+            (UnicodeSetAttribute(attr_name='foo'), 'abc', {'SS': ['abc']}),
+            (BinarySetAttribute(attr_name='foo', legacy_encoding=False), b'ab', {'BS': [b'ab']}),
+            (NumberSetAttribute(attr_name='foo'), 5, {'NS': ['5']}),
+        ):
+            for action in (attribute.add(element), attribute.delete(element)):
+                expression_attribute_values: Dict[str, Any] = {}
+                action.serialize({}, expression_attribute_values)
+                assert expression_attribute_values == {':0': expected}
 
     def test_delete_action_serialized(self):
         action = NumberSetAttribute(attr_name='foo').delete({'NS': ['0']})

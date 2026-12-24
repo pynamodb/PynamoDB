@@ -3395,6 +3395,28 @@ def test_version_attribute_increments_on_update(add_version_condition: bool) -> 
         assert args == expected
 
 
+def test_update_does_not_modify_actions() -> None:
+    item = VersionedModel('test_user_name', email='test_user@email.com')
+    actions = [VersionedModel.email.set('new@email.com')]
+
+    with patch(PATCH_METHOD) as req:
+        req.return_value = {
+            ATTRIBUTES: {
+                'name': {'S': 'test_user_name'},
+                'email': {'S': 'new@email.com'},
+                'version': {'N': '1'},
+            }
+        }
+        item.update(actions=actions)
+        item.update(actions=actions)
+        assert req.call_args[0][1]['UpdateExpression'] == 'SET #1 = :1 ADD #0 :2'
+
+    item.get_update_kwargs_from_instance(actions=actions)
+    kwargs = item.get_update_kwargs_from_instance(actions=actions)
+    assert kwargs['UpdateExpression'] == 'SET #1 = :1 ADD #0 :2'
+    assert len(actions) == 1
+
+
 @pytest.mark.parametrize('add_version_condition', [True, False])
 def test_delete(add_version_condition: bool) -> None:
     item = UserModel('foo', 'bar')
