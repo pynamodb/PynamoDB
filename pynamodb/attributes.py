@@ -514,6 +514,7 @@ class AttributeContainer(metaclass=AttributeContainerMeta):
         """
         Sets attributes from a mapping previously produced by :func:`to_dynamodb_dict`.
         """
+        d = deepcopy(d)  # decoding and type coercion happen in place
         for v in d.values():
             bin_decode_attr(v)
         self._update_attribute_types(d)
