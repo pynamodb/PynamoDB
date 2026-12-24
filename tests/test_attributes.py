@@ -5,6 +5,7 @@ import calendar
 import json
 
 from base64 import b64encode
+from copy import deepcopy
 from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
@@ -1475,6 +1476,10 @@ class TestDynamoDBDict:
                 'SS': ['foo', 'bar']
             }
         }
+
+        original_dict = deepcopy(dynamodb_dict)
+        DictTestModel().from_dynamodb_dict(dynamodb_dict)
+        assert dynamodb_dict == original_dict
 
         test_model = DictTestModel()
         test_model.from_dynamodb_dict(dynamodb_dict)
