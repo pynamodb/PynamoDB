@@ -1118,8 +1118,10 @@ class MapAttribute(Attribute[Mapping[_KT, _VT]], AttributeContainer, metaclass=M
         return super().__set__(instance, value)  # type: ignore
 
     def __set_name__(self, owner: Type[Any], name: str) -> None:
-        if issubclass(owner, AttributeContainer):
-            # MapAttribute instances that are class attributes of an AttributeContainer class
+        from pynamodb.indexes import Index  # imported here because indexes imports this module
+
+        if issubclass(owner, (AttributeContainer, Index)):
+            # MapAttribute instances that are class attributes of an AttributeContainer or Index class
             # should behave like an Attribute instance and not an AttributeContainer instance.
             self._make_attribute()
 
