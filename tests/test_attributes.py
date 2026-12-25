@@ -749,6 +749,19 @@ class TestMapAttribute:
         assert item.raw_map_attr['foo'] == 'bar'
         assert item.raw_map_attr['num'] == 3
 
+    @pytest.mark.parametrize('map_class', [MapAttribute, DynamicMapAttribute])
+    def test_map_with_self_key(self, map_class):
+        class SomeModel(Model):
+            key = NumberAttribute(hash_key=True)
+            data = map_class()
+
+        item = SomeModel.from_raw_data({'key': {'N': '1'}, 'data': {'M': {'self': {'S': 'a'}}}})
+        assert item.data['self'] == 'a'
+
+        item = SomeModel(1, data={'self': 'b'})
+        assert item.serialize()['data'] == {'M': {'self': {'S': 'b'}}}
+        assert map_class(self='c').as_dict() == {'self': 'c'}
+
     def test_raw_map_access(self):
         raw = {
             "foo": "bar",
