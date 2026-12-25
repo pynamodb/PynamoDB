@@ -23,6 +23,7 @@ from pynamodb.constants import (
     NUMBER, STRING, STRING_SET, NUMBER_SET, BINARY_SET,
     BINARY, BOOLEAN,
 )
+from pynamodb.indexes import AllProjection, GlobalSecondaryIndex
 from pynamodb.models import Model
 
 
@@ -941,6 +942,34 @@ class TestMapAttribute:
         outer_map_attribute = OuterMapAttribute(inner_map={'foo': 'bar'})
         serialized = outer_map_attribute.serialize(outer_map_attribute)
         assert serialized == {'inner_map': {'M': {'foo': {'S': 'bar'}}}}
+
+
+class TestMapAttributeInIndex:
+    @pytest.mark.parametrize('map_attribute', [MapAttribute, DynamicMapAttribute])
+    def test_index_with_map_attribute(self, map_attribute):
+        class PayloadMap(map_attribute):
+            name = UnicodeAttribute()
+
+        class PayloadIndex(GlobalSecondaryIndex):
+            class Meta:
+                projection = AllProjection()
+
+            key = UnicodeAttribute(hash_key=True)
+            payload = PayloadMap(attr_name='p')
+
+        class PayloadModel(Model):
+            class Meta:
+                table_name = 'payload'
+
+            id = UnicodeAttribute(hash_key=True)
+            key = UnicodeAttribute()
+            payload = PayloadMap(attr_name='p')
+            payload_index = PayloadIndex()
+
+        schema = PayloadModel._get_schema()
+        assert schema['global_secondary_indexes'][0]['key_schema'] == [{'AttributeName': 'key', 'KeyType': 'HASH'}]
+        assert PayloadIndex.payload.attr_path == ['p']
+        assert PayloadIndex.payload.name.attr_path == ['p', 'name']
 
 
 class TestDynamicMapAttribute:
