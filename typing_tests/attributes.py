@@ -70,3 +70,23 @@ def test_list_attribute() -> None:
 
     # Untyped lists are not well-supported yet
     assert_type(MyModel().my_untyped_list[0].my_sub_attr, Any)
+
+
+def test_list_attribute_of_scalars() -> None:
+    from pynamodb.attributes import ListAttribute, NumberAttribute, UnicodeAttribute
+    from pynamodb.models import Model
+
+    class MyModel(Model):
+        my_numbers = ListAttribute(of=NumberAttribute)
+        my_strings = ListAttribute(of=UnicodeAttribute)
+        my_annotated: ListAttribute[NumberAttribute] = ListAttribute(of=NumberAttribute)
+
+    assert_type(MyModel.my_numbers, ListAttribute[NumberAttribute])
+    assert_type(MyModel.my_strings, ListAttribute[UnicodeAttribute])
+    assert_type(MyModel().my_numbers, list[float])
+    assert_type(MyModel().my_strings, list[str])
+    assert_type(MyModel().my_annotated, list[float])
+    MyModel().my_numbers = [1.0]
+    MyModel().my_strings = ['a']
+    MyModel().my_numbers = ['a']  # type: ignore[list-item]
+    MyModel().my_strings = [1.0]  # type: ignore[list-item]

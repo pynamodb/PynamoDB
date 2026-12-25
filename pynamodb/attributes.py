@@ -39,6 +39,7 @@ from pynamodb.expressions.operand import Path
 
 
 if TYPE_CHECKING:
+    from typing_extensions import Protocol
     from pynamodb.expressions.condition import (
         BeginsWith, Between, Comparison, Contains, NotExists, Exists, In
     )
@@ -53,6 +54,7 @@ if TYPE_CHECKING:
 _T = TypeVar('_T')
 _KT = TypeVar('_KT', bound=str)
 _VT = TypeVar('_VT')
+_E_co = TypeVar('_E_co', covariant=True)
 _MT = TypeVar('_MT', bound='MapAttribute')
 _ACT = TypeVar('_ACT', bound = 'AttributeContainer')
 
@@ -1292,9 +1294,22 @@ def _get_class_for_serialize(value: Any) -> Attribute:
     return attr
 
 
+if TYPE_CHECKING:
+    class _ListOf(Protocol[_E_co]):
+        # `ListAttribute` is invariant in its element class, so pyright does not match
+        # e.g. `ListAttribute[NumberAttribute]` to `ListAttribute[Attribute[float]]`.
+        # A read-only property makes the element class covariant.
+        @property
+        def _element_class(self) -> Type[_E_co]: ...
+
+
 class ListAttribute(Generic[_T], Attribute[List[_T]]):
     attr_type = LIST
     element_type: Optional[Type[Attribute]] = None
+
+    if TYPE_CHECKING:
+        @property
+        def _element_class(self) -> Type[_T]: ...  # see `_ListOf`
 
     def __init__(
         self,
@@ -1316,6 +1331,25 @@ class ListAttribute(Generic[_T], Attribute[List[_T]]):
             if not issubclass(of, Attribute):
                 raise ValueError("'of' must be a subclass of Attribute")
             self.element_type = of
+
+    # The overloads are just for typing: `_T` is the element's attribute class,
+    # while the elements of the list are what that class (de)serializes.
+    # `MapAttribute` must come first, as it is an `Attribute` too.
+    @overload
+    def __get__(self: _A, instance: None, owner: Any) -> _A: ...
+    @overload
+    def __get__(self: 'ListAttribute[_MT]', instance: Any, owner: Any) -> List[_MT]: ...
+    @overload
+    def __get__(self: '_ListOf[Attribute[_VT]]', instance: Any, owner: Any) -> List[_VT]: ...
+    def __get__(self, instance, owner):
+        return super().__get__(instance, owner)
+
+    @overload
+    def __set__(self: 'ListAttribute[_MT]', instance: Any, value: Optional[List[_MT]]) -> None: ...
+    @overload
+    def __set__(self: '_ListOf[Attribute[_VT]]', instance: Any, value: Optional[List[_VT]]) -> None: ...
+    def __set__(self, instance, value):
+        super().__set__(instance, value)
 
     def serialize(self, values, *, null_check: bool = True):
         """
