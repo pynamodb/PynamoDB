@@ -1206,10 +1206,14 @@ class MapAttribute(Attribute[Mapping[_KT, _VT]], AttributeContainer, metaclass=M
         return cls == MapAttribute
 
     def as_dict(self):
-        result = {}
-        for key, value in self.attribute_values.items():
-            result[key] = value.as_dict() if isinstance(value, MapAttribute) else value
-        return result
+        def convert(value):
+            if isinstance(value, MapAttribute):
+                return value.as_dict()
+            if isinstance(value, list):
+                return [convert(v) for v in value]
+            return value
+
+        return {key: convert(value) for key, value in self.attribute_values.items()}
 
 
 class DynamicMapAttribute(MapAttribute):

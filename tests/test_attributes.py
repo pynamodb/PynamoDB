@@ -808,6 +808,18 @@ class TestMapAttribute:
 
         assert json.dumps({'map_attr': {'foo': 'bar'}}) == json.dumps(item.typed_map.as_dict())
 
+    def test_as_dict_with_maps_in_lists(self):
+        class Element(MapAttribute):
+            name = UnicodeAttribute()
+
+        class TypedMap(MapAttribute):
+            elements = ListAttribute(of=Element)
+            nested = ListAttribute()
+
+        typed_map = TypedMap(elements=[Element(name='a')], nested=[[Element(name='b')], 1])
+
+        assert typed_map.as_dict() == {'elements': [{'name': 'a'}], 'nested': [[{'name': 'b'}], 1]}
+
     def test_json_serialize(self):
         class JSONMapAttribute(MapAttribute):
             arbitrary_data = JSONAttribute()
