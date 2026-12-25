@@ -1754,35 +1754,25 @@ class ModelTestCase(TestCase):
 
     def test_get_with_empty_item_from_attributes_to_get(self):
         """
-        Test that get method doesn't raise DoesNotExist when attributes_to_get 
-        returns an empty Item dictionary but the item exists in DynamoDB.
+        Test that get method doesn't raise DoesNotExist when attributes_to_get
+        returns an empty Item dictionary because the item exists in DynamoDB.
         """
-        
-        def fake_dynamodb(*args):
-            kwargs = args[1]
-            if kwargs == {'TableName': UserModel.Meta.table_name}:
-                return MODEL_TABLE_DATA
-            elif 'Key' in kwargs and 'ProjectionExpression' in kwargs:
-                # This simulates DynamoDB returning an empty Item when the requested
-                # attributes don't exist or are empty, but the item itself exists
-                return {
-                    'Item': {}
-                }
-            return MODEL_TABLE_DATA
-
-        fake_db = MagicMock()
-        fake_db.side_effect = fake_dynamodb
-
-        with patch(PATCH_METHOD, new=fake_db) as req:
+        with patch(PATCH_METHOD) as req:
+            req.return_value = {'Item': {}}
             item = UserModel.get(
                 'foo',
                 'bar',
-                attributes_to_get=['nonexistent_attribute']
+                attributes_to_get=['zip_code']
             )
-            # The item should be returned with empty attributes
-            self.assertIsNotNone(item)
-            self.assertTrue(isinstance(item, UserModel))
-            self.assertIsNone(item.get_attributes().get('nonexistent_attribute'))
+            self.assertIsInstance(item, UserModel)
+            self.assertIsNone(item.zip_code)
+            self.assertIsNone(item.custom_user_name)
+            self.assertIsNone(item.user_id)
+            self.assertIn('ProjectionExpression', req.call_args[0][1])
+
+        with patch(PATCH_METHOD) as req:
+            req.return_value = {'Item': None}
+            self.assertRaises(UserModel.DoesNotExist, UserModel.get, 'foo', 'bar')
 
     def test_batch_get(self):
         """

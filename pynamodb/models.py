@@ -549,8 +549,10 @@ class Model(AttributeContainer, metaclass=MetaModel):
             consistent_read=consistent_read,
             attributes_to_get=attributes_to_get,
         )
-        if data and ITEM in data:
-            return cls.from_raw_data(data.get(ITEM))
+        if data:
+            item_data: Optional[Dict[str, Any]] = data.get(ITEM)
+            if item_data is not None:
+                return cls.from_raw_data(item_data)
         raise cls.DoesNotExist()
 
     @classmethod
