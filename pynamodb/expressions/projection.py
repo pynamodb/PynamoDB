@@ -16,7 +16,7 @@ def create_projection_expression(attributes_to_get, placeholders: Dict[str, str]
 
 def _get_document_path(attribute: Union[Attribute, Path, str]) -> List[str]:
     if isinstance(attribute, Attribute):
-        return [attribute.attr_name]
+        return attribute.attr_path
     if isinstance(attribute, Path):
         return attribute.path
     return attribute.split('.')

@@ -8,6 +8,7 @@ from pynamodb.expressions.condition import Condition, size
 from pynamodb.expressions.operand import Path, Value
 from pynamodb.expressions.projection import create_projection_expression
 from pynamodb.expressions.update import Action, Update
+from pynamodb.models import Model
 
 
 class PathTestCase(TestCase):
@@ -125,6 +126,19 @@ class ProjectionExpressionTestCase(TestCase):
             'ProductReviews.ThreeStar': '#1',
             'ProductReviews.OneStar': '#2',
         }
+
+    def test_create_projection_expression_with_nested_attributes(self):
+        class Sub(MapAttribute):
+            field = UnicodeAttribute()
+
+        class Item(Model):
+            sub = Sub(attr_name='s')
+            lst = ListAttribute(of=Sub)
+
+        attributes_to_get = [Item.sub.field, Item.lst[0].field]
+        projection_expression = create_projection_expression(attributes_to_get, self.placeholders)
+        assert projection_expression == "#0.#1, #2[0].#1"
+        assert self.placeholders == {'s': '#0', 'field': '#1', 'lst': '#2'}
 
     def test_create_projection_expression_not_a_list(self):
         attributes_to_get = 'Description'
