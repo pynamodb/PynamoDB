@@ -782,7 +782,7 @@ class VersionAttribute(NumberAttribute):
         """
         Cast assigned value to int.
         """
-        super().__set__(instance, int(value))
+        super().__set__(instance, None if value is None else int(value))
 
     def __get__(self, instance, owner):
         """
