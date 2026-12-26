@@ -1172,6 +1172,16 @@ class TestVersionAttribute:
         assert attr.deserialize('3.141') == 3
         assert attr.deserialize('12345678909876543211234234324234') == 12345678909876543211234234324234
 
+    def test_assign_none(self):
+        class VersionedModel(Model):
+            version = VersionAttribute()
+
+        assert VersionedModel(version=None).version is None
+        item = VersionedModel(version=1)
+        item.version = None
+        assert item.version is None
+        assert item.serialize() == {}
+
 
 class DictTestMapAttribute(MapAttribute):
     string = UnicodeAttribute(null=True)
