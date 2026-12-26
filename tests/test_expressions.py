@@ -3,7 +3,7 @@ from typing import Dict
 from unittest import TestCase
 
 from pynamodb.attributes import ListAttribute, MapAttribute, NumberSetAttribute, UnicodeAttribute, UnicodeSetAttribute, \
-    NumberAttribute, BinarySetAttribute
+    NumberAttribute, BinaryAttribute, BinarySetAttribute
 from pynamodb.expressions.condition import Condition, size
 from pynamodb.expressions.operand import Path, Value
 from pynamodb.expressions.projection import create_projection_expression
@@ -375,6 +375,14 @@ class ConditionExpressionTestCase(TestCase):
         assert expression == "#0[0].#1 = :0"
         assert self.placeholder_names == {'foo': '#0', 'bar': '#1'}
         assert self.expression_attribute_values == {':0': {'S': 'baz'}}
+
+    def test_typed_list_indexing_binary(self):
+        condition = ListAttribute(attr_name='foo', of=BinaryAttribute)[0] == b'bar'
+        condition &= ListAttribute(attr_name='baz', of=BinarySetAttribute)[1].contains(b'qux')
+        expression = condition.serialize(self.placeholder_names, self.expression_attribute_values)
+        assert expression == "(#0[0] = :0 AND contains (#1[1], :1))"
+        assert self.placeholder_names == {'foo': '#0', 'baz': '#1'}
+        assert self.expression_attribute_values == {':0': {'B': b'bar'}, ':1': {'B': b'qux'}}
 
     def test_map_comparison(self):
         # Simulate initialization from inside an AttributeContainer
