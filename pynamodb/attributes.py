@@ -1353,13 +1353,9 @@ class ListAttribute(Generic[_T], Attribute[List[_T]]):
         Decode from list of AttributeValue types.
         """
         if self.element_type:
-            element_attr: Attribute
-            if issubclass(self.element_type, (BinaryAttribute, BinarySetAttribute)):
-                element_attr = self.element_type(legacy_encoding=False)
-            else:
-                element_attr = self.element_type()
-                if isinstance(element_attr, MapAttribute):
-                    element_attr._make_attribute()  # ensure attr_name exists
+            element_attr = self._create_element_attribute()
+            if isinstance(element_attr, MapAttribute):
+                element_attr._make_attribute()  # ensure attr_name exists
             deserialized_lst = []
             for idx, attribute_value in enumerate(values):
                 value = None
@@ -1381,7 +1377,7 @@ class ListAttribute(Generic[_T], Attribute[List[_T]]):
 
         if self.element_type:
             # If this instance is typed, return a properly configured attribute on list element access.
-            element_attr = self.element_type()
+            element_attr = self._create_element_attribute()
             if isinstance(element_attr, MapAttribute):
                 element_attr._make_attribute()
             element_attr.attr_path = list(self.attr_path)  # copy the document path before indexing last element
@@ -1399,10 +1395,14 @@ class ListAttribute(Generic[_T], Attribute[List[_T]]):
         if isinstance(value, Attribute):
             return value
         if self.element_type:
-            if issubclass(self.element_type, (BinaryAttribute, BinarySetAttribute)):
-                return self.element_type(legacy_encoding=False)
-            return self.element_type()
+            return self._create_element_attribute()
         return _get_class_for_serialize(value)
+
+    def _create_element_attribute(self) -> Attribute:
+        assert self.element_type
+        if issubclass(self.element_type, (BinaryAttribute, BinarySetAttribute)):
+            return self.element_type(legacy_encoding=False)
+        return self.element_type()
 
 
 DESERIALIZE_CLASS_MAP: Dict[str, Attribute] = {
