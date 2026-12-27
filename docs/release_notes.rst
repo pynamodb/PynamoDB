@@ -8,6 +8,9 @@ v6.1.1
 
 Fixes:
 
+* Type the elements of ``ListAttribute(of=...)`` as values (e.g. ``float`` for ``NumberAttribute``)
+  rather than as attribute instances (:pr:`1325`)
+
 * Allow :py:class:`~enum.Enum` instances as attribute defaults (:pr:`1302`)
 * Fix ``AttributeError`` from queries and ``create_table`` when an index class declares a map attribute
 
