@@ -154,7 +154,20 @@ You can retrieve the count for queries by using the `count` method:
 
 ::
 
-    print(UserModel.count('Smith', UserModel.first_name.startswith('J'))
+    print(UserModel.count('Smith', UserModel.first_name.startswith('J')))
+
+When counting matches for a hash key, use ``limit`` to stop once you have enough
+matches. If a filter excludes most items, set ``page_size`` to evaluate more
+items per request. For example, to check whether any Smith has an email
+address containing ``@example.com``::
+
+    count = UserModel.count(
+        'Smith', filter_condition=UserModel.email.contains('@example.com'),
+        limit=1, page_size=100,
+    )
+
+This returns 0 or 1. Each request evaluates up to 100 items before filtering.
+Omit ``limit`` to count all matches across pages.
 
 
 Counts also work for indexes:

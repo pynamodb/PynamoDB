@@ -56,9 +56,13 @@ class Index(Generic[_M]):
         consistent_read: bool = False,
         limit: Optional[int] = None,
         rate_limit: Optional[float] = None,
+        page_size: Optional[int] = None,
     ) -> int:
         """
         Count on an index
+
+        :param limit: Maximum number of matching items to count after filtering.
+        :param page_size: Maximum items evaluated per request before filtering.
         """
         return self._model.count(
             hash_key,
@@ -68,6 +72,7 @@ class Index(Generic[_M]):
             consistent_read=consistent_read,
             limit=limit,
             rate_limit=rate_limit,
+            page_size=page_size,
         )
 
     def query(

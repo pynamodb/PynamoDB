@@ -42,7 +42,7 @@ from pynamodb.connection.table import TableConnection
 from pynamodb.expressions.condition import Condition
 from pynamodb.types import HASH, RANGE
 from pynamodb.indexes import Index
-from pynamodb.pagination import ResultIterator
+from pynamodb.pagination import PageIterator, ResultIterator
 from pynamodb.settings import get_settings_value
 from pynamodb import constants
 from pynamodb.constants import (
@@ -578,6 +578,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         index_name: Optional[str] = None,
         limit: Optional[int] = None,
         rate_limit: Optional[float] = None,
+        page_size: Optional[int] = None,
     ) -> int:
         """
         Provides a filtered count
@@ -587,12 +588,21 @@ class Model(AttributeContainer, metaclass=MetaModel):
         :param filter_condition: Condition used to restrict the query results
         :param consistent_read: If True, a consistent read is performed
         :param index_name: If set, then this index is used
+        :param limit: Maximum number of matching items to count when a hash key is given.
+            Items excluded by the filter do not count towards this limit.
+        :param page_size: Maximum items evaluated per request before filtering.
+            Defaults to the remaining limit.
         :param rate_limit: If set then consumed capacity will be limited to this amount per second
         """
         if hash_key is None:
             if filter_condition is not None:
                 raise ValueError('A hash_key must be given to use filters')
             return cls.describe_table().get(ITEM_COUNT)
+
+        if limit is not None and limit < 0:
+            raise ValueError('limit must be non-negative')
+        if limit == 0:
+            return 0
 
         if index_name:
             hash_key = cls._indexes[index_name]._hash_key_attribute().serialize(hash_key)
@@ -610,22 +620,23 @@ class Model(AttributeContainer, metaclass=MetaModel):
             filter_condition=filter_condition,
             index_name=index_name,
             consistent_read=consistent_read,
-            limit=limit,
+            limit=limit if page_size is None else page_size,
             select=COUNT
         )
 
-        result_iterator: ResultIterator[_T] = ResultIterator(
-            cls._get_connection().query,
-            query_args,
-            query_kwargs,
-            limit=limit,
-            rate_limit=rate_limit,
+        # COUNT responses contain no items, so count matches as each page arrives.
+        pages: PageIterator[Dict[str, Any]] = PageIterator(
+            cls._get_connection().query, query_args, query_kwargs, rate_limit=rate_limit
         )
-
-        # iterate through results
-        list(result_iterator)
-
-        return result_iterator.total_count
+        count = 0
+        for page in pages:
+            count += page[constants.CAMEL_COUNT]
+            if limit is not None:
+                if count >= limit:
+                    return limit
+                if page_size is None:
+                    pages.page_size = limit - count
+        return count
 
     @classmethod
     def query(

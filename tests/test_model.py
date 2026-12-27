@@ -1026,6 +1026,56 @@ class ModelTestCase(TestCase):
             }
             deep_eq(args, params, _assert=True)
 
+    def test_count_limit_with_filter(self) -> None:
+        with patch(PATCH_METHOD) as req:
+            keys = [{'user_name': {'S': 'foo'}, 'user_id': {'S': str(i)}} for i in range(3)]
+            req.side_effect = [
+                {'Count': 0, 'ScannedCount': 2, 'LastEvaluatedKey': keys[0]},
+                {'Count': 1, 'ScannedCount': 2, 'LastEvaluatedKey': keys[1]},
+                {'Count': 1, 'ScannedCount': 1, 'LastEvaluatedKey': keys[2]},
+                {'Count': 1, 'ScannedCount': 1},
+            ]
+            count = UserModel.count('foo', filter_condition=(UserModel.zip_code == 94117), limit=2)
+            self.assertEqual(count, 2)
+            self.assertEqual([call[0][1]['Limit'] for call in req.call_args_list], [2, 2, 1])
+
+    def test_index_count_limit(self) -> None:
+        with patch(PATCH_METHOD) as req:
+            key = {'user_name': {'S': 'user'}, 'user_id': {'S': 'foo'}}
+            req.side_effect = [
+                {'Count': 1, 'ScannedCount': 1, 'LastEvaluatedKey': key},
+                {'Count': 1, 'ScannedCount': 1},
+            ]
+            self.assertEqual(CustomAttrNameModel.uid_index.count('foo', limit=1), 1)
+            self.assertEqual(req.call_count, 1)
+
+    def test_index_count_limit_smaller_than_page_size(self) -> None:
+        with patch(PATCH_METHOD) as req:
+            req.return_value = {'Count': 3, 'ScannedCount': 10}
+            count = CustomAttrNameModel.uid_index.count('foo', limit=1, page_size=10)
+            self.assertEqual(count, 1)
+            self.assertEqual(req.call_args[0][1]['Limit'], 10)
+
+    def test_count_page_size_without_limit(self) -> None:
+        with patch(PATCH_METHOD) as req:
+            key = {'user_name': {'S': 'foo'}, 'user_id': {'S': '1'}}
+            req.side_effect = [
+                {'Count': 1, 'ScannedCount': 1, 'LastEvaluatedKey': key},
+                {'Count': 1, 'ScannedCount': 1},
+            ]
+            self.assertEqual(UserModel.count('foo', page_size=1), 2)
+            self.assertEqual([call[0][1]['Limit'] for call in req.call_args_list], [1, 1])
+
+    def test_count_negative_limit(self) -> None:
+        with patch(PATCH_METHOD, return_value={'Count': 1, 'ScannedCount': 1}):
+            with pytest.raises(ValueError, match='limit'):
+                UserModel.count('foo', limit=-1, page_size=1)
+
+    def test_count_zero_limit(self) -> None:
+        with patch(PATCH_METHOD) as req:
+            self.assertEqual(UserModel.count('foo', limit=0), 0)
+            req.assert_not_called()
+
     def test_count(self):
         """
         Model.count()
@@ -1057,7 +1107,7 @@ class ModelTestCase(TestCase):
             res = CustomAttrNameModel.uid_index.count(
                 'foo',
                 filter_condition=CustomAttrNameModel.overidden_user_name.startswith('bar'),
-                limit=2)
+                limit=50)
             self.assertEqual(res, 42)
             args = req.call_args[0][1]
             params = {
@@ -1075,7 +1125,7 @@ class ModelTestCase(TestCase):
                         'S': u'bar'
                     }
                 },
-                'Limit': 2,
+                'Limit': 50,
                 'IndexName': 'uid_index',
                 'TableName': 'CustomAttrModel',
                 'ReturnConsumedCapacity': 'TOTAL',
