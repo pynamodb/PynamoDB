@@ -1752,6 +1752,28 @@ class ModelTestCase(TestCase):
             self.assertEqual(item.overidden_user_name, CUSTOM_ATTR_NAME_ITEM_DATA['Item']['user_name']['S'])
             self.assertEqual(item.overidden_user_id, CUSTOM_ATTR_NAME_ITEM_DATA['Item']['user_id']['S'])
 
+    def test_get_with_empty_item_from_attributes_to_get(self):
+        """
+        Test that get method doesn't raise DoesNotExist when attributes_to_get
+        returns an empty Item dictionary because the item exists in DynamoDB.
+        """
+        with patch(PATCH_METHOD) as req:
+            req.return_value = {'Item': {}}
+            item = UserModel.get(
+                'foo',
+                'bar',
+                attributes_to_get=['zip_code']
+            )
+            self.assertIsInstance(item, UserModel)
+            self.assertIsNone(item.zip_code)
+            self.assertIsNone(item.custom_user_name)
+            self.assertIsNone(item.user_id)
+            self.assertIn('ProjectionExpression', req.call_args[0][1])
+
+        with patch(PATCH_METHOD) as req:
+            req.return_value = {'Item': None}
+            self.assertRaises(UserModel.DoesNotExist, UserModel.get, 'foo', 'bar')
+
     def test_batch_get(self):
         """
         Model.batch_get

@@ -23,6 +23,7 @@ from pynamodb.constants import (
     NUMBER, STRING, STRING_SET, NUMBER_SET, BINARY_SET,
     BINARY, BOOLEAN,
 )
+from pynamodb.indexes import AllProjection, GlobalSecondaryIndex
 from pynamodb.models import Model
 
 
@@ -749,6 +750,19 @@ class TestMapAttribute:
         assert item.raw_map_attr['foo'] == 'bar'
         assert item.raw_map_attr['num'] == 3
 
+    @pytest.mark.parametrize('map_class', [MapAttribute, DynamicMapAttribute])
+    def test_map_with_self_key(self, map_class):
+        class SomeModel(Model):
+            key = NumberAttribute(hash_key=True)
+            data = map_class()
+
+        item = SomeModel.from_raw_data({'key': {'N': '1'}, 'data': {'M': {'self': {'S': 'a'}}}})
+        assert item.data['self'] == 'a'
+
+        item = SomeModel(1, data={'self': 'b'})
+        assert item.serialize()['data'] == {'M': {'self': {'S': 'b'}}}
+        assert map_class(self='c').as_dict() == {'self': 'c'}
+
     def test_raw_map_access(self):
         raw = {
             "foo": "bar",
@@ -807,6 +821,18 @@ class TestMapAttribute:
         )
 
         assert json.dumps({'map_attr': {'foo': 'bar'}}) == json.dumps(item.typed_map.as_dict())
+
+    def test_as_dict_with_maps_in_lists(self):
+        class Element(MapAttribute):
+            name = UnicodeAttribute()
+
+        class TypedMap(MapAttribute):
+            elements = ListAttribute(of=Element)
+            nested = ListAttribute()
+
+        typed_map = TypedMap(elements=[Element(name='a')], nested=[[Element(name='b')], 1])
+
+        assert typed_map.as_dict() == {'elements': [{'name': 'a'}], 'nested': [[{'name': 'b'}], 1]}
 
     def test_json_serialize(self):
         class JSONMapAttribute(MapAttribute):
@@ -943,6 +969,34 @@ class TestMapAttribute:
         assert serialized == {'inner_map': {'M': {'foo': {'S': 'bar'}}}}
 
 
+class TestMapAttributeInIndex:
+    @pytest.mark.parametrize('map_attribute', [MapAttribute, DynamicMapAttribute])
+    def test_index_with_map_attribute(self, map_attribute):
+        class PayloadMap(map_attribute):
+            name = UnicodeAttribute()
+
+        class PayloadIndex(GlobalSecondaryIndex):
+            class Meta:
+                projection = AllProjection()
+
+            key = UnicodeAttribute(hash_key=True)
+            payload = PayloadMap(attr_name='p')
+
+        class PayloadModel(Model):
+            class Meta:
+                table_name = 'payload'
+
+            id = UnicodeAttribute(hash_key=True)
+            key = UnicodeAttribute()
+            payload = PayloadMap(attr_name='p')
+            payload_index = PayloadIndex()
+
+        schema = PayloadModel._get_schema()
+        assert schema['global_secondary_indexes'][0]['key_schema'] == [{'AttributeName': 'key', 'KeyType': 'HASH'}]
+        assert PayloadIndex.payload.attr_path == ['p']
+        assert PayloadIndex.payload.name.attr_path == ['p', 'name']
+
+
 class TestDynamicMapAttribute:
 
     class CreatedAtTestModel(Model):
@@ -975,6 +1029,13 @@ class TestDynamicMapAttribute:
 
 
 class TestListAttribute:
+
+    def test_default_for_new(self) -> None:
+        class ListModel(Model):
+            values = ListAttribute(default_for_new=list)
+
+        assert ListModel().values == []
+        assert ListModel.from_raw_data({}).values is None
 
     def test_roundtrip_untyped(self) -> None:
         string_list_attribute = ListAttribute()
@@ -1146,6 +1207,16 @@ class TestVersionAttribute:
         assert attr.deserialize('1') == 1
         assert attr.deserialize('3.141') == 3
         assert attr.deserialize('12345678909876543211234234324234') == 12345678909876543211234234324234
+
+    def test_assign_none(self):
+        class VersionedModel(Model):
+            version = VersionAttribute()
+
+        assert VersionedModel(version=None).version is None
+        item = VersionedModel(version=1)
+        item.version = None
+        assert item.version is None
+        assert item.serialize() == {}
 
 
 class DictTestMapAttribute(MapAttribute):

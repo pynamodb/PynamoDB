@@ -551,7 +551,7 @@ class Model(AttributeContainer, metaclass=MetaModel):
         )
         if data:
             item_data: Optional[Dict[str, Any]] = data.get(ITEM)
-            if item_data:
+            if item_data is not None:
                 return cls.from_raw_data(item_data)
         raise cls.DoesNotExist()
 

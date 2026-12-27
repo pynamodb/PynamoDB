@@ -269,7 +269,7 @@ class Attribute(Generic[_T]):
 
     def set(
         self,
-        value: Union[_T, 'Attribute[_T]', '_Increment', '_Decrement', '_IfNotExists', '_ListAppend']
+        value: Union[None, _T, 'Attribute[_T]', '_Increment', '_Decrement', '_IfNotExists', '_ListAppend']
     ) -> Union['SetAction', 'RemoveAction']:
         return Path(self).set(value)
 
@@ -324,16 +324,16 @@ class AttributeContainer(metaclass=AttributeContainerMeta):
     Base class for models and maps.
     """
 
-    def __init__(self, _user_instantiated: bool = True, **attributes: Attribute) -> None:
+    def __init__(__self, _user_instantiated: bool = True, **attributes: Attribute) -> None:
         # The `attribute_values` dictionary is used by the Attribute data descriptors in cls._attributes
         # to store the values that are bound to this instance. Attributes store values in the dictionary
         # using the `python_attr_name` as the dictionary key. "Raw" (i.e. non-subclassed) MapAttribute
         # instances do not have any Attributes defined and instead use this dictionary to store their
         # collection of name-value pairs.
-        self.attribute_values: Dict[str, Any] = {}
-        self._set_discriminator()
-        self._set_defaults(_user_instantiated=_user_instantiated)
-        self._set_attributes(**attributes)
+        __self.attribute_values: Dict[str, Any] = {}
+        __self._set_discriminator()
+        __self._set_defaults(_user_instantiated=_user_instantiated)
+        __self._set_attributes(**attributes)
 
     @classmethod
     def _get_attributes(cls) -> Dict[str, Attribute]:
@@ -384,14 +384,14 @@ class AttributeContainer(metaclass=AttributeContainerMeta):
             if value is not None:
                 setattr(self, name, value)
 
-    def _set_attributes(self, **attributes: Attribute) -> None:
+    def _set_attributes(__self, **attributes: Attribute) -> None:
         """
         Sets the attributes for this object
         """
         for attr_name, attr_value in attributes.items():
-            if attr_name not in self.get_attributes():
+            if attr_name not in __self.get_attributes():
                 raise ValueError("Attribute {} specified does not exist".format(attr_name))
-            setattr(self, attr_name, attr_value)
+            setattr(__self, attr_name, attr_value)
 
     def _container_serialize(self, null_check: bool = True) -> Dict[str, Dict[str, Any]]:
         """
@@ -783,7 +783,7 @@ class VersionAttribute(NumberAttribute):
         """
         Cast assigned value to int.
         """
-        super().__set__(instance, int(value))
+        super().__set__(instance, None if value is None else int(value))
 
     def __get__(self, instance, owner):
         """
@@ -978,24 +978,26 @@ class MapAttribute(Attribute[Mapping[_KT, _VT]], AttributeContainer, metaclass=M
 
     attribute_args = getfullargspec(Attribute.__init__).args[1:]
 
-    def __init__(self, **attributes):
+    def __init__(__self, **attributes):
+        # The double underscore makes mypy treat `__self` as positional-only, so a key can be named "self".
         # Store the kwargs used by Attribute.__init__ in case `_make_attribute` is called.
-        self.attribute_kwargs = {arg: attributes.pop(arg) for arg in self.attribute_args if arg in attributes}
+        __self.attribute_kwargs = {arg: attributes.pop(arg) for arg in __self.attribute_args if arg in attributes}
 
         # Assume all instances should behave like an AttributeContainer. Instances that are intended to be
         # used as Attributes will be transformed during creation of the containing class.
         # Because of this do not use MRO or cooperative multiple inheritance, call the parent class directly.
-        AttributeContainer.__init__(self, **attributes)
+        AttributeContainer.__init__(__self, **attributes)
 
         # It is possible that attributes names can collide with argument names of Attribute.__init__.
         # Assume that this is the case if any of the following are true:
         #   - the user passed in other attributes that did not match any argument names
         #   - this is a "raw" (i.e. non-subclassed) MapAttribute instance and attempting to store the attributes
         #     cannot raise a ValueError (if this assumption is wrong, calling `_make_attribute` removes them)
-        #   - the names of all attributes in self.attribute_kwargs match attributes defined on the class
-        if self.attribute_kwargs and (
-                attributes or self.is_raw() or all(arg in self.get_attributes() for arg in self.attribute_kwargs)):
-            self._set_attributes(**self.attribute_kwargs)
+        #   - the names of all attributes in __self.attribute_kwargs match attributes defined on the class
+        if __self.attribute_kwargs and (
+                attributes or __self.is_raw()
+                or all(arg in __self.get_attributes() for arg in __self.attribute_kwargs)):
+            __self._set_attributes(**__self.attribute_kwargs)
 
     def _is_attribute_container(self):
         # Determine if this instance is being used as an AttributeContainer or an Attribute.
@@ -1119,8 +1121,10 @@ class MapAttribute(Attribute[Mapping[_KT, _VT]], AttributeContainer, metaclass=M
         return super().__set__(instance, value)  # type: ignore
 
     def __set_name__(self, owner: Type[Any], name: str) -> None:
-        if issubclass(owner, AttributeContainer):
-            # MapAttribute instances that are class attributes of an AttributeContainer class
+        from pynamodb.indexes import Index  # imported here because indexes imports this module
+
+        if issubclass(owner, (AttributeContainer, Index)):
+            # MapAttribute instances that are class attributes of an AttributeContainer or Index class
             # should behave like an Attribute instance and not an AttributeContainer instance.
             self._make_attribute()
 
@@ -1131,13 +1135,13 @@ class MapAttribute(Attribute[Mapping[_KT, _VT]], AttributeContainer, metaclass=M
             # Prepend the `attr_path` lists with the dynamo attribute name.
             self._update_attribute_paths(self.attr_name)
 
-    def _set_attributes(self, **attrs):
+    def _set_attributes(__self, **attrs):
         """
         Sets the attributes for this object
         """
-        if self.is_raw():
+        if __self.is_raw():
             for name, value in attrs.items():
-                setattr(self, name, value)
+                setattr(__self, name, value)
         else:
             super()._set_attributes(**attrs)
 
@@ -1207,10 +1211,14 @@ class MapAttribute(Attribute[Mapping[_KT, _VT]], AttributeContainer, metaclass=M
         return cls == MapAttribute
 
     def as_dict(self):
-        result = {}
-        for key, value in self.attribute_values.items():
-            result[key] = value.as_dict() if isinstance(value, MapAttribute) else value
-        return result
+        def convert(value):
+            if isinstance(value, MapAttribute):
+                return value.as_dict()
+            if isinstance(value, list):
+                return [convert(v) for v in value]
+            return value
+
+        return {key: convert(value) for key, value in self.attribute_values.items()}
 
 
 class DynamicMapAttribute(MapAttribute):
@@ -1305,12 +1313,14 @@ class ListAttribute(Generic[_E_co], Attribute[Any]):
         default: Optional[Union[Any, Callable[..., Any]]] = None,
         attr_name: Optional[str] = None,
         of: Optional[Type[_E_co]] = None,
+        default_for_new: Optional[Union[Any, Callable[..., Any]]] = None,
     ) -> None:
         super().__init__(
             hash_key=hash_key,
             range_key=range_key,
             null=null,
             default=default,
+            default_for_new=default_for_new,
             attr_name=attr_name,
         )
         if of:
@@ -1399,13 +1409,9 @@ class ListAttribute(Generic[_E_co], Attribute[Any]):
         Decode from list of AttributeValue types.
         """
         if self.element_type:
-            element_attr: Attribute
-            if issubclass(self.element_type, (BinaryAttribute, BinarySetAttribute)):
-                element_attr = self.element_type(legacy_encoding=False)
-            else:
-                element_attr = self.element_type()
-                if isinstance(element_attr, MapAttribute):
-                    element_attr._make_attribute()  # ensure attr_name exists
+            element_attr = self._create_element_attribute()
+            if isinstance(element_attr, MapAttribute):
+                element_attr._make_attribute()  # ensure attr_name exists
             deserialized_lst = []
             for idx, attribute_value in enumerate(values):
                 value = None
@@ -1427,7 +1433,7 @@ class ListAttribute(Generic[_E_co], Attribute[Any]):
 
         if self.element_type:
             # If this instance is typed, return a properly configured attribute on list element access.
-            element_attr = self.element_type()
+            element_attr = self._create_element_attribute()
             if isinstance(element_attr, MapAttribute):
                 element_attr._make_attribute()
             element_attr.attr_path = list(self.attr_path)  # copy the document path before indexing last element
@@ -1445,10 +1451,14 @@ class ListAttribute(Generic[_E_co], Attribute[Any]):
         if isinstance(value, Attribute):
             return value
         if self.element_type:
-            if issubclass(self.element_type, (BinaryAttribute, BinarySetAttribute)):
-                return self.element_type(legacy_encoding=False)
-            return self.element_type()
+            return self._create_element_attribute()
         return _get_class_for_serialize(value)
+
+    def _create_element_attribute(self) -> Attribute:
+        assert self.element_type
+        if issubclass(self.element_type, (BinaryAttribute, BinarySetAttribute)):
+            return self.element_type(legacy_encoding=False)
+        return self.element_type()
 
 
 DESERIALIZE_CLASS_MAP: Dict[str, Attribute] = {
