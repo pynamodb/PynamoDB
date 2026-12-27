@@ -49,6 +49,7 @@ def test_model_update() -> None:
     class MyModel(Model):
         my_attr = NumberAttribute()
         my_str_attr = UnicodeAttribute()
+        my_nullable_attr = UnicodeAttribute(null=True)
 
     my_model = MyModel()
     my_model.update(actions=[
@@ -58,6 +59,7 @@ def test_model_update() -> None:
         MyModel.my_attr.set(MyModel.my_attr - 123),
         MyModel.my_attr.set(123 - MyModel.my_attr),
         MyModel.my_attr.set(MyModel.my_attr | 123),
+        MyModel.my_nullable_attr.set(None),
     ])
 
     _ = MyModel.my_attr.set('foo')  # type:ignore[arg-type]
