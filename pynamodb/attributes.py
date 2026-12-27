@@ -39,7 +39,6 @@ from pynamodb.expressions.operand import Path
 
 
 if TYPE_CHECKING:
-    from typing_extensions import Protocol
     from pynamodb.expressions.condition import (
         BeginsWith, Between, Comparison, Contains, NotExists, Exists, In
     )
@@ -1294,22 +1293,9 @@ def _get_class_for_serialize(value: Any) -> Attribute:
     return attr
 
 
-if TYPE_CHECKING:
-    class _ListOf(Protocol[_E_co]):
-        # `ListAttribute` is invariant in its element class, so pyright does not match
-        # e.g. `ListAttribute[NumberAttribute]` to `ListAttribute[Attribute[float]]`.
-        # A read-only property makes the element class covariant.
-        @property
-        def _element_class(self) -> Type[_E_co]: ...
-
-
-class ListAttribute(Generic[_T], Attribute[List[_T]]):
+class ListAttribute(Generic[_E_co], Attribute[Any]):
     attr_type = LIST
     element_type: Optional[Type[Attribute]] = None
-
-    if TYPE_CHECKING:
-        @property
-        def _element_class(self) -> Type[_T]: ...  # see `_ListOf`
 
     def __init__(
         self,
@@ -1318,7 +1304,7 @@ class ListAttribute(Generic[_T], Attribute[List[_T]]):
         null: Optional[bool] = None,
         default: Optional[Union[Any, Callable[..., Any]]] = None,
         attr_name: Optional[str] = None,
-        of: Optional[Type[_T]] = None,
+        of: Optional[Type[_E_co]] = None,
     ) -> None:
         super().__init__(
             hash_key=hash_key,
@@ -1332,24 +1318,56 @@ class ListAttribute(Generic[_T], Attribute[List[_T]]):
                 raise ValueError("'of' must be a subclass of Attribute")
             self.element_type = of
 
-    # The overloads are just for typing: `_T` is the element's attribute class,
-    # while the elements of the list are what that class (de)serializes.
-    # `MapAttribute` must come first, as it is an `Attribute` too.
+    # The overloads are just for typing: `_E_co` is usually the element's attribute class
+    # (when `of=` is passed), while the elements of the list are what that class
+    # (de)serializes. `MapAttribute` must come first, as it is an `Attribute` too.
+    # The final fallback preserves value-typed annotations like `ListAttribute[str]`.
     @overload
     def __get__(self: _A, instance: None, owner: Any) -> _A: ...
     @overload
     def __get__(self: 'ListAttribute[_MT]', instance: Any, owner: Any) -> List[_MT]: ...
     @overload
-    def __get__(self: '_ListOf[Attribute[_VT]]', instance: Any, owner: Any) -> List[_VT]: ...
-    def __get__(self, instance, owner):
+    def __get__(self: 'ListAttribute[Attribute[_VT]]', instance: Any, owner: Any) -> List[_VT]: ...
+    @overload
+    def __get__(self: 'ListAttribute[_T]', instance: Any, owner: Any) -> List[_T]: ...
+    def __get__(self: Any, instance: Any, owner: Any) -> Any:
         return super().__get__(instance, owner)
 
     @overload
     def __set__(self: 'ListAttribute[_MT]', instance: Any, value: Optional[List[_MT]]) -> None: ...
     @overload
-    def __set__(self: '_ListOf[Attribute[_VT]]', instance: Any, value: Optional[List[_VT]]) -> None: ...
-    def __set__(self, instance, value):
+    def __set__(self: 'ListAttribute[Attribute[_VT]]', instance: Any, value: Optional[List[_VT]]) -> None: ...
+    @overload
+    def __set__(self: 'ListAttribute[_T]', instance: Any, value: Optional[List[_T]]) -> None: ...
+    def __set__(self: Any, instance: Any, value: Any) -> None:
         super().__set__(instance, value)
+
+    @overload  # type: ignore[override]
+    def set(
+        self: 'ListAttribute[_MT]',
+        value: Union[List[_MT], 'ListAttribute[_MT]', '_Increment', '_Decrement', '_IfNotExists', '_ListAppend']
+    ) -> Union['SetAction', 'RemoveAction']: ...
+    @overload
+    def set(
+        self: 'ListAttribute[Attribute[_VT]]',
+        value: Union[List[_VT], 'ListAttribute[Attribute[_VT]]', '_Increment', '_Decrement', '_IfNotExists', '_ListAppend']
+    ) -> Union['SetAction', 'RemoveAction']: ...
+    @overload
+    def set(
+        self: 'ListAttribute[_T]',
+        value: Union[List[_T], 'ListAttribute[_T]', '_Increment', '_Decrement', '_IfNotExists', '_ListAppend']
+    ) -> Union['SetAction', 'RemoveAction']: ...
+    def set(self: Any, value: Any) -> Union['SetAction', 'RemoveAction']:
+        return super().set(value)
+
+    @overload
+    def is_in(self: 'ListAttribute[_MT]', *values: List[_MT]) -> 'In': ...
+    @overload
+    def is_in(self: 'ListAttribute[Attribute[_VT]]', *values: List[_VT]) -> 'In': ...
+    @overload
+    def is_in(self: 'ListAttribute[_T]', *values: List[_T]) -> 'In': ...
+    def is_in(self: Any, *values: Any) -> 'In':
+        return super().is_in(*values)
 
     def serialize(self, values, *, null_check: bool = True):
         """
