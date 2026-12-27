@@ -83,6 +83,12 @@ Breaking changes:
 * :meth:`~pynamodb.indexes.Index.count`, :meth:`~pynamodb.indexes.Index.query`,
   and :meth:`~pynamodb.indexes.Index.scan` are now instance methods.
 * :py:class:`~pynamodb.settings.OperationSettings` has been removed.
+* Comparing :py:class:`~pynamodb.attributes.Attribute` instances with :code:`==` or :code:`!=`
+  now returns a :code:`Comparison` condition object so attributes can be compared in DynamoDB expressions.
+  In earlier versions, :code:`==` performed an identity check (:code:`is`) and returned a :code:`bool`.
+  Evaluating a :code:`Comparison` in a boolean context (for example, :code:`if field == UserModel.email:`)
+  raises :code:`TypeError: unsupported operand type(s) for bool: Comparison`.
+  Use :code:`is` or :code:`is not` (for example, :code:`if field is UserModel.email:`) when checking attribute identity.
 
 Major changes:
 
