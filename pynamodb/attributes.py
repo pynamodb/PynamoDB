@@ -1310,12 +1310,14 @@ class ListAttribute(Generic[_T], Attribute[List[_T]]):
         default: Optional[Union[Any, Callable[..., Any]]] = None,
         attr_name: Optional[str] = None,
         of: Optional[Type[_T]] = None,
+        default_for_new: Optional[Union[Any, Callable[..., Any]]] = None,
     ) -> None:
         super().__init__(
             hash_key=hash_key,
             range_key=range_key,
             null=null,
             default=default,
+            default_for_new=default_for_new,
             attr_name=attr_name,
         )
         if of:

@@ -1001,6 +1001,13 @@ class TestDynamicMapAttribute:
 
 class TestListAttribute:
 
+    def test_default_for_new(self) -> None:
+        class ListModel(Model):
+            values = ListAttribute(default_for_new=list)
+
+        assert ListModel().values == []
+        assert ListModel.from_raw_data({}).values is None
+
     def test_roundtrip_untyped(self) -> None:
         string_list_attribute = ListAttribute()
         values = [
