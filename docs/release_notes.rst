@@ -9,6 +9,7 @@ v6.1.1
 Fixes:
 
 * Allow :py:class:`~enum.Enum` instances as attribute defaults (:pr:`1302`)
+* Fix ``AttributeError`` from queries and ``create_table`` when an index class declares a map attribute
 
 v6.1.0
 ------
