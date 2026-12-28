@@ -72,6 +72,18 @@ class ActionTestCase(TestCase):
         attr_s2 = UnicodeAttribute(attr_name='foo')
         assert attr_s.set('bar') != attr_s2.set('bar')
 
+    def test_action_eq__nested_operands(self):
+        attr_n = NumberAttribute(attr_name='num')
+        assert attr_n.set(attr_n + 1) == attr_n.set(attr_n + 1)
+        assert attr_n.set(attr_n + 1) != attr_n.set(attr_n + 2)
+        assert attr_n.set(attr_n + 1) != attr_n.set(attr_n - 1)
+        assert attr_n.set(attr_n | 0) == attr_n.set(attr_n | 0)
+        assert attr_n.set(attr_n | 0) != attr_n.set(attr_n | 1)
+
+        attr_l = ListAttribute(attr_name='list')
+        assert attr_l.set(attr_l.append([1])) == attr_l.set(attr_l.append([1]))
+        assert attr_l.set(attr_l.append([1])) != attr_l.set(attr_l.prepend([1]))
+
 
 class ProjectionExpressionTestCase(TestCase):
 
@@ -164,6 +176,26 @@ class ConditionExpressionTestCase(TestCase):
         different_attr = UnicodeAttribute(attr_name='foo')
         condition_not_eq = different_attr == 'foo'
         assert condition != condition_not_eq
+
+    def test_condition_eq__compound(self):
+        attr_n = NumberAttribute(attr_name='num')
+        condition = (self.attribute == 'foo') & (attr_n > 1)
+        assert condition == (self.attribute == 'foo') & (attr_n > 1)
+        assert condition != (self.attribute == 'foo') & (attr_n > 2)
+        assert condition != (self.attribute == 'foo') | (attr_n > 1)
+        assert condition != (self.attribute == 'foo')
+
+        assert ~(self.attribute == 'foo') == ~(self.attribute == 'foo')
+        assert ~(self.attribute == 'foo') != ~(self.attribute == 'bar')
+
+        nested = ~condition | self.attribute.does_not_exist()
+        assert nested == ~((self.attribute == 'foo') & (attr_n > 1)) | self.attribute.does_not_exist()
+        assert nested != ~((self.attribute == 'bar') & (attr_n > 1)) | self.attribute.does_not_exist()
+
+    def test_condition_eq__size(self):
+        assert (size(self.attribute) > 1) == (size(self.attribute) > 1)
+        assert (size(self.attribute) > 1) != (size(self.attribute) > 2)
+        assert (size(self.attribute) > 1) != (size(Path('bar')) > 1)
 
     def test_equal(self):
         condition = self.attribute == 'bar'

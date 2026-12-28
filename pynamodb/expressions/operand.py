@@ -32,7 +32,12 @@ class _Operand:
     def _equals_to(self, other: Any) -> bool:
         return (
             type(self) is type(other)
-            and self.values == other.values
+            and len(self.values) == len(other.values)
+            and all(
+                # Operands can be nested (e.g. in size or if_not_exists), and comparing them with == builds a condition
+                v1._equals_to(v2) if isinstance(v1, _Operand) else v1 == v2
+                for v1, v2 in zip(self.values, other.values)
+            )
         )
 
     def serialize(self, placeholder_names: Dict[str, str], expression_attribute_values: Dict[str, str]) -> str:
