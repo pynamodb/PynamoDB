@@ -3458,8 +3458,9 @@ def test_delete(add_version_condition: bool) -> None:
 
     with patch(PATCH_METHOD) as req:
         req.return_value = None
-        item.delete(UserModel.user_id == 'bar', add_version_condition=add_version_condition)
+        item.delete(UserModel.user_id == 'bar', add_version_condition=add_version_condition, return_values='ALL_OLD')
         expected = {
+            'ReturnValues': 'ALL_OLD',
             'Key': {
                 'user_id': {
                     'S': 'bar'

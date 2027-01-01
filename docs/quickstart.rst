@@ -65,6 +65,14 @@ Ready to delete the user?
 
     >>> user.delete()
 
+Alternatively, use ``return_values='ALL_OLD'`` to retrieve the deleted user
+without a separate read. The response contains ``Attributes`` only if the
+item existed.
+
+    >>> response = user.delete(return_values='ALL_OLD')
+    >>> if 'Attributes' in response:
+    ...     deleted_user = UserModel.from_raw_data(response['Attributes'])
+
 .. _changing-items:
 
 Changing items
