@@ -394,13 +394,21 @@ class Model(AttributeContainer, metaclass=MetaModel):
         """
         return BatchWrite(cls, auto_commit=auto_commit)
 
-    def delete(self, condition: Optional[Condition] = None, *, add_version_condition: bool = True) -> Any:
+    def delete(
+        self,
+        condition: Optional[Condition] = None,
+        *,
+        add_version_condition: bool = True,
+        return_values: Optional[str] = None,
+    ) -> Any:
         """
         Deletes this object from DynamoDB.
 
         :param add_version_condition: For models which have a :class:`~pynamodb.attributes.VersionAttribute`,
           specifies whether the item should only be deleted if its current version matches the expected one.
           Set to `False` for a 'delete anyway' strategy.
+        :param return_values: Set to ``'ALL_OLD'`` to include the deleted item's attributes in the response.
+          By default, or with ``'NONE'``, no attributes are returned.
         :raises pynamodb.exceptions.DeleteError: If the record can not be deleted
         """
         hk_value, rk_value = self._get_hash_range_key_serialized_values()
@@ -409,7 +417,9 @@ class Model(AttributeContainer, metaclass=MetaModel):
         if add_version_condition and version_condition is not None:
             condition &= version_condition
 
-        return self._get_connection().delete_item(hk_value, range_key=rk_value, condition=condition)
+        return self._get_connection().delete_item(
+            hk_value, range_key=rk_value, condition=condition, return_values=return_values
+        )
 
     def update(self, actions: List[Action], condition: Optional[Condition] = None, *, add_version_condition: bool = True) -> Any:
         """

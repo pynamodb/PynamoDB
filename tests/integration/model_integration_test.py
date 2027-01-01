@@ -107,6 +107,11 @@ def test_model_integration(ddb_url):
     assert query_obj.scores is None
 
     print(query_obj.update([TestModel.view.add(1)], condition=TestModel.forum.exists()))
+
+    assert 'Attributes' not in obj.delete(return_values='NONE')
+    response = obj3.delete(return_values='ALL_OLD')
+    assert TestModel.from_raw_data(response['Attributes']).scores == obj3.scores
+
     TestModel.delete_table()
 
 
