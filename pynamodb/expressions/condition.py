@@ -16,6 +16,10 @@ class Condition(object):
         self.values = values
 
     def __eq__(self, other: Any) -> bool:
+        return self._equals_to(other)
+
+    def _equals_to(self, other: Any) -> bool:
+        # The values are operands, or conditions in the case of AND, OR and NOT
         return (
             type(self) is type(other)
             and self.operator == other.operator
